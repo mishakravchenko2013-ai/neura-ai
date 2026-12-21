@@ -1,15 +1,17 @@
-import type { Metadata } from 'next';
-import './globals.css';
+import { redirect } from 'next/navigation';
+import { supabaseServer } from '@/lib/supabase-server';
+import Chat from './ui-chat';
 
-export const metadata: Metadata = {
-  title: 'NEURA AI — умный помощник',
-  description: 'AI-помощник для учёбы и работы',
-};
+export default async function Home() {
+  const supabase = await supabaseServer();
+  const { data: { user } } = await supabase.auth.getUser();
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="ru">
-      <body>{children}</body>
-    </html>
-  );
+  if (!user) {
+    redirect('/login');
+  }
+
+  const email = user.email || '';
+  const owner = email.toLowerCase() === (process.env.OWNER_EMAIL || '').toLowerCase();
+
+  return <Chat email={email} owner={owner} />;
 }
