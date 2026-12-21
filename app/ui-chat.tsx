@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { supabaseBrowser } from '@/lib/supabase-browser';
-import { Bot, Send, Sparkles, LogOut, Shield, Plus, MessageSquare, Trash2 } from 'lucide-react';
+import { Send, Sparkles, Shield } from 'lucide-react';
 
 type Msg = { role: 'user' | 'assistant'; content: string; image?: string };
 
@@ -37,12 +36,7 @@ export default function Chat({ email, owner }: { email: string; owner: boolean }
   function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0] || null;
     setFile(f);
-    if (f) {
-      const url = URL.createObjectURL(f);
-      setPreview(url);
-    } else {
-      setPreview(null);
-    }
+    setPreview(f ? URL.createObjectURL(f) : null);
   }
 
   async function send() {
@@ -58,7 +52,6 @@ export default function Chat({ email, owner }: { email: string; owner: boolean }
 
     try {
       let res: Response;
-
       if (file) {
         const fd = new FormData();
         fd.append('question', text);
@@ -72,10 +65,8 @@ export default function Chat({ email, owner }: { email: string; owner: boolean }
           body: JSON.stringify({ messages: next }),
         });
       }
-
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Не удалось получить ответ');
-
       setMessages([...next, { role: 'assistant', content: d.reply }]);
       setUsed(d.used ?? used);
       setLimit(d.limit ?? limit);
@@ -89,151 +80,105 @@ export default function Chat({ email, owner }: { email: string; owner: boolean }
     }
   }
 
-  async function logout() {
-    const supabase = await supabaseBrowser();
-    await supabase.auth.signOut();
-    location.href = '/login';
-  }
-
   return (
-    <main className="chat-app">
-      <aside className="sidebar">
-        <div className="brand">
-          <a href="/">
-            <span className="brand-icon">
-              <Sparkles size={19} />
-            </span>
-            NEURA<span>AI</span>
-          </a>
+    <section className="main">
+      <header className="topbar">
+        <div>
+          <span className="online-dot" />
+          NEURA AI <span className="badge">AI ASSISTANT</span>
         </div>
-        <button className="new-chat" onClick={() => setMessages([])}>
-          <Plus size={17} /> Новый чат
-        </button>
-        <div className="side-label">ПРОСТРАНСТВО</div>
-        <div className="side-ink active">
-          <MessageSquare size={17} /> AI-помощник
-        </div>
-        <div className="side-bottom">
+        <div className="top-actions">
+          <span className="owner-pill">
+            {owner ? 'OWNER · БЕЗ ЛИМИТА' : `ЛИМИТ: ${used ?? 0} / ${limit ?? '...'}`}
+          </span>
           {owner && (
-            <a className="side-link" href="/admin">
-              <Shield size={17} /> Администрирование
+            <a href="/admin" className="admin-shortcut">
+              <Shield size={16} /> Админка
             </a>
           )}
-          <a className="side-link" href="/install">
-            <Sparkles size={17} /> Установить приложение
-          </a>
-          <div className="user-info">
-            <span className="avatar">{(email || 'U').slice(0, 1).toUpperCase()}</span>
-            <div>
-              <b>{owner ? 'Владелец' : 'Пользователь'}</b>
-              <small>{email}</small>
-            </div>
-            <button onClick={logout} title="Выйти">
-              <LogOut size={17} />
-            </button>
-          </div>
         </div>
-      </aside>
+      </header>
 
-      <section className="main">
-        <header className="topbar">
-          <div>
-            <span className="online-dot" />
-            NEURA AI <span className="badge">AI ASSISTANT</span>
+      <div className="chat-area">
+        {messages.length === 0 ? (
+          <div className="welcome">
+            <div className="hero-orb">
+              <Sparkles size={28} />
+            </div>
+            <div className="eyebrow">ВАШ ИНТЕЛЛЕКТУАЛЬНЫЙ ПОМОЩНИК</div>
+            <h1>
+              Чем займёмся <span>сегодня?</span>
+            </h1>
+            <p>Идеи, знания и решения — в одном диалоге.</p>
+            <div className="suggestions">
+              {SUGGESTIONS.map((s) => (
+                <button key={s} onClick={() => setValue(s)}>
+                  <Sparkles size={15} /> {s}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="top-actions">
-            <span className="owner-pill">
-              {owner ? 'OWNER · БЕЗ ЛИМИТА' : `ЛИМИТ: ${used ?? 0} / ${limit ?? '...'}`}
-            </span>
-            {owner && (
-              <a href="/admin" className="admin-shortcut">
-                <Shield size={16} /> Админка
-              </a>
+        ) : (
+          <div className="messages">
+            {messages.map((m, i) => (
+              <div key={i} className={`msg ${m.role}`}>
+                <div className="msg-avatar">
+                  {m.role === 'user' ? (email || 'U').slice(0, 1).toUpperCase() : '✦'}
+                </div>
+                <div className="msg-body">
+                  <div className="msg-name">{m.role === 'user' ? 'Вы' : 'NEURA AI'}</div>
+                  {m.image && <img src={m.image} alt="upload" className="msg-image" />}
+                  <div className="msg-text">{m.content}</div>
+                </div>
+              </div>
+            ))}
+            {busy && (
+              <div className="msg assistant">
+                <div className="msg-body">
+                  <div className="msg-text">Печатает...</div>
+                </div>
+              </div>
             )}
           </div>
-        </header>
+        )}
+      </div>
 
-        <div className="chat-area">
-          {messages.length === 0 ? (
-            <div className="welcome">
-              <div className="hero-orb">
-                <Sparkles size={28} />
-              </div>
-              <div className="eyebrow">ВАШ ИНТЕЛЛЕКТУАЛЬНЫЙ ПОМОЩНИК</div>
-              <h1>
-                Чем займёмся <span>сегодня?</span>
-              </h1>
-              <p>Идеи, знания и решения — в одном диалоге.</p>
-              <div className="suggestions">
-                {SUGGESTIONS.map((s) => (
-                  <button key={s} onClick={() => setValue(s)}>
-                    <Sparkles size={15} /> {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="messages">
-              {messages.map((m, i) => (
-                <div key={i} className={`msg ${m.role}`}>
-                  <div className="msg-avatar">{m.role === 'user' ? (email || 'U').slice(0, 1).toUpperCase() : '✦'}</div>
-                  <div className="msg-body">
-                    <div className="msg-name">{m.role === 'user' ? 'Вы' : 'NEURA AI'}</div>
-                    {m.image && <img src={m.image} alt="upload" className="msg-image" />}
-                    <div className="msg-text">{m.content}</div>
-                  </div>
-                </div>
-              ))}
-              {busy && <div className="msg assistant"><div className="msg-body"><div className="msg-text">Печатает...</div></div></div>}
+      <div className="composer-wrap">
+        {error && <div className="alert">{error}</div>}
+        <div className="composer">
+          <button
+            type="button"
+            className="attach-btn"
+            onClick={() => fileRef.current?.click()}
+            title="Прикрепить фото"
+          >
+            📎
+          </button>
+          <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onFile} />
+          {preview && (
+            <div className="preview">
+              <img src={preview} alt="preview" />
+              <button onClick={() => { setFile(null); setPreview(null); }}>✕</button>
             </div>
           )}
+          <input
+            className="composer-input"
+            placeholder="Спросите о чём угодно..."
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
+          <button className="send-btn" onClick={send} disabled={busy}>
+            <Send size={18} />
+          </button>
         </div>
-
-        <div className="composer-wrap">
-          {error && <div className="alert">{error}</div>}
-          <div className="composer">
-            <button
-              type="button"
-              className="attach-btn"
-              onClick={() => fileRef.current?.click()}
-              title="Прикрепить фото"
-            >
-              📎
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              style={{ display: 'none' }}
-              onChange={onFile}
-            />
-            {preview && (
-              <div className="preview">
-                <img src={preview} alt="preview" />
-                <button onClick={() => { setFile(null); setPreview(null); }}>
-                  ✕
-                </button>
-              </div>
-            )}
-            <input
-              className="composer-input"
-              placeholder="Спросите о чём угодно..."
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  send();
-                }
-              }}
-            />
-            <button className="send-btn" onClick={send} disabled={busy}>
-              <Send size={18} />
-            </button>
-          </div>
-          <p className="disclaimer">NEURA AI может ошибаться. Проверяйте важную информацию.</p>
-        </div>
-      </section>
-    </main>
+        <p className="disclaimer">NEURA AI может ошибаться. Проверяйте важную информацию.</p>
+      </div>
+    </section>
   );
 }
