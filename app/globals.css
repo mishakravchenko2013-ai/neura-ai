@@ -32,7 +32,6 @@ button {
   overflow: hidden;
 }
 
-/* если есть сайдбар — чат занимает оставшееся место */
 .chat-app {
   display: flex;
   height: 100vh;
@@ -244,6 +243,7 @@ button {
   border-radius: 10px;
   margin-bottom: 8px;
   display: block;
+  object-fit: cover;
 }
 
 /* ===== ПОЛЕ ВВОДА ===== */
